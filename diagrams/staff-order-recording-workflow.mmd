@@ -1,0 +1,14 @@
+flowchart TD
+    StaffReq["Staff Updates Order Status (target_status + expected_status)"] --> Lock["@transaction.atomic + SELECT ... FOR UPDATE on Order"]
+    Lock --> Term{"Already Completed or Cancelled?"}
+    Term -->|"Yes"| ErrTerm["Reject: OrderAlreadyTerminalError"]
+    Term -->|"No"| Exp{"expected_status Matches Current DB Status?"}
+    Exp -->|"No"| ErrConf["Record Telemetry & Reject: Status Conflict"]
+    Exp -->|"Yes"| Trans{"Allowed in VALID_STAFF_ORDER_TRANSITIONS?"}
+    Trans -->|"No"| ErrInv["Reject: InvalidStatusTransitionError"]
+    Trans -->|"Yes"| Save["Update Order Status, Timestamps & Required AuditLog"]
+    Save --> Proj["Upsert Durable StaffOrderProjection Marker in PostgreSQL"]
+    Proj --> Commit["Commit Transaction"]
+    Commit --> Sync["Post-Commit: Sync Redis Kitchen Queue, Clear Caches, Emit Events"]
+    Sync -->|"Sync Succeeds"| ClearMarker["Delete StaffOrderProjection Marker"]
+    Sync -->|"Redis Fails"| Retry["Marker Retained -> run_kitchen_worker Retries from Latest DB State"]

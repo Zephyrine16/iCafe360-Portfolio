@@ -1,0 +1,21 @@
+flowchart TB
+    App["Django Web & Background Workers"]
+
+    subgraph PG["PostgreSQL (Authoritative Durable Store)"]
+        OrdersT["Orders, OrderItem Snapshots & OrderContext"]
+        CatalogT["Categories, MenuItems, Variants, Tags, Promotions"]
+        StockT["MenuItemInventory & CheckoutInventoryHold"]
+        AuthT["Users, StaffProfile, StaffMFA, Credential Version"]
+        AuditT["AuditLog & StaffOrderProjection Retry Markers"]
+        JobsT["StaffImportJob, InferenceJob & POS Sales Records"]
+    end
+
+    subgraph RD["Redis (Ephemeral Runtime State)"]
+        DB0["DB 0 (default): Versioned Caches, 24h Carts, Locks, Kitchen Queue"]
+        DB1["DB 1 (sessions): Sessions, JWT Denylist (Fail-Closed 503), One-Time Import Creds"]
+        DB2["DB 2 (ratelimit): Throttle Counters (Fail-Closed Auth / Fail-Open Browsing)"]
+    end
+
+    App -->|"Transactional Writes & Row Locks"| PG
+    App -->|"Fast Reads, Carts & Coordination"| RD
+    AuditT -.->|"run_kitchen_worker Reconciles After Cache Outage"| DB0

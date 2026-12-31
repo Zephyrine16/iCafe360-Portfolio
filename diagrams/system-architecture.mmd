@@ -1,0 +1,42 @@
+flowchart TB
+    subgraph Clients["Client Layer"]
+        Cust["Customer Browser / Mobile Web (/)"]
+        Staff["Staff Browser (/staff)"]
+        Admin["Admin Browser (/admin)"]
+    end
+
+    subgraph Ingress["Web & Reverse Proxy Layer (Ubuntu VM)"]
+        Nginx["Nginx (HTTPS / TLS 1.2+, Security Headers, Rate Zones)"]
+        SPA["Compiled Vue 3 Static Bundle (Placeholder Web Root)"]
+    end
+
+    subgraph App["Application Layer (Loopback Only)"]
+        Gunicorn["Gunicorn WSGI Workers (Loopback)"]
+        Django["Django 6 + DRF API & Business Services"]
+        KitchenW["Kitchen Recovery Worker (systemd)"]
+        ImportW["Staff Import Worker (systemd)"]
+        SettingsW["Settings Worker (systemd)"]
+    end
+
+    subgraph Data["Data & State Layer"]
+        PG[("Managed PostgreSQL (TLS)\nOrders, Catalog, Users, Audit, Inventory Holds")]
+        Redis[("Redis\nDB 0: Cache/Cart/Queue\nDB 1: Sessions/JWT Denylist\nDB 2: Rate Limits")]
+    end
+
+    subgraph External["External Integrations"]
+        OpenAI["OpenAI Responses API\n(Corie Chatbot - Team Feature)"]
+        Weather["Open-Meteo / Optional OpenWeatherMap"]
+        Turnstile["Cloudflare Turnstile\n(Registration Protection)"]
+    end
+
+    Cust & Staff & Admin -->|HTTPS| Nginx
+    Nginx -->|"Static / SPA Routes"| SPA
+    Nginx -->|"/api/* & /chatbot/*"| Gunicorn
+    Gunicorn --> Django
+    Django --> PG
+    Django --> Redis
+    KitchenW & ImportW & SettingsW --> PG
+    KitchenW & ImportW & SettingsW --> Redis
+    Django -.-> OpenAI
+    Django -.-> Weather
+    Django -.-> Turnstile

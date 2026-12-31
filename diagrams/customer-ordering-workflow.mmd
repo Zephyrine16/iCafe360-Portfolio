@@ -1,0 +1,14 @@
+flowchart TD
+    Start["Customer Adds Items to Cart (Guest X-Session-ID or Auth User)"] --> Cart["Redis Cart Stored (24h TTL + SHA-256 Cart Revision)"]
+    Cart --> Quote["Optional Checkout Quote (Fulfillment, Delivery Zone, Promotions, Coupons)"]
+    Quote --> Submit["POST /api/v1/customer/orders/ (with Idempotency-Key)"]
+    Submit --> Idem{"Existing Order for Key?"}
+    Idem -->|"Yes, Same Payload Fingerprint"| Replay["Return Existing Order (Idempotent Replay)"]
+    Idem -->|"Yes, Different Payload"| Conflict["Reject with HTTP 409 Conflict"]
+    Idem -->|"No"| Tx["Begin @transaction.atomic"]
+    Tx --> Checks["Validate Store Open, Intake Capacity, Menu/Variant Availability"]
+    Checks --> Holds["Lock MenuItemInventory Rows in Stable ID Order & Reserve Stock"]
+    Holds --> Create["Create Order + Immutable OrderItem Price/Name Snapshots + OrderContext"]
+    Create --> Commit["Commit PostgreSQL Transaction"]
+    Commit --> OnCommit["Post-Commit (on_commit): Lua Compare-and-Delete Cart, Enqueue Kitchen State, Invalidate Caches"]
+    OnCommit --> Track["Customer Polls Order Status & Receives Notifications (No In-App Payment)"]

@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant C as Vue 3 Client
+    participant N as Nginx Reverse Proxy
+    participant M as Django Middleware
+    participant V as DRF View & Auth
+    participant S as Service Layer
+    participant DB as PostgreSQL
+    participant R as Redis
+
+    C->>N: HTTPS Request (/api/v1/...)
+    N->>M: Proxy to Loopback Gunicorn
+    M->>V: Middleware (CORS, Session, CSRF, MFA)
+    V->>R: Check JWT Revocation (DB 1) & Throttle Counters (DB 2)
+    V->>DB: Verify Active User, Credential Version & Role Permissions
+    V->>S: Validate Payload & Call Service
+    S->>DB: Atomic DB Writes & AuditLog
+    DB-->>S: Commit
+    S->>R: Post-Commit Cache Invalidation & Events (on_commit)
+    S-->>V: Domain Result
+    V-->>C: JSON Response (or Normalized Error Payload)

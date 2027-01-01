@@ -21,7 +21,7 @@ My involvement in iCafe360 centered on turning project and client requirements i
 - **Testing & Verification:** Performed manual end-to-end testing across all three portals (Customer, Staff, and Admin) to verify ordering, customization, queue transitions, and admin workflows, while directing AI agents to run Linux verification commands for Redis, Gunicorn, and Nginx test cases.
 - **Cloud Deployment & Infrastructure:**
   - Configured **Azure Network Security Group (NSG) rules**, **SSH access**, and the **Azure static public IP** myself, and personally diagnosed an intermittent SSH timeout incident.
-  - Provisioned the **Azure Linux VM**, set up **DNS and HTTPS**, and configured **teammate IAM access** in the Azure Portal with AI guidance.
+  - Provisioned the **Azure Linux VM**, set up **HTTPS**, and configured **teammate IAM access** in the Azure Portal with AI guidance (DNS was configured by a teammate).
   - Installed and configured **local Redis on the VM** using AI agents, and directed AI agents to generate Nginx and Gunicorn configurations, configure `systemd` service units, and issue TLS certificates.
   - Contributed to **manual live deployments** (shared with the other backend developer on the team).
 - **Scope Boundaries:** My strongest conceptual familiarity is with REST APIs, backend workflows, and system architecture; my familiarity with frontend (Vue/TypeScript/Pinia) and database internals remains limited. All managed PostgreSQL administration (provisioning, SSL/TLS enforcement, migrations, and DB diagnostics) was handled by a backend teammate.
@@ -133,4 +133,4 @@ Editable Mermaid sources live in [diagrams/](diagrams/README.md) and are rendere
 
 ## 12. Team Collaboration
 
-iCafe360 was built collaboratively as an academic capstone project by a **four-person capstone team** for a local café. Teammates led major system components—including the OpenAI-powered café concierge (**Corie**), the machine-learning recommendation scoring models and affinity engine, the initial application foundation and early customer templates, and all managed PostgreSQL database setup and administration—while sharing manual deployments and selected staff/order workflows. The local café owner established the no-in-app-payment business requirement that shaped checkout scope.
+iCafe360 was built collaboratively as an academic capstone project by a **four-person capstone team** for a local café. Teammates led major system components—including the OpenAI-powered café concierge (**Corie**), the machine-learning recommendation scoring models and affinity engine, the initial application foundation and early customer templates, DNS configuration, and all managed PostgreSQL database setup and administration—while sharing manual deployments and selected staff/order workflows. The local café owner established the no-in-app-payment business requirement that shaped checkout scope.

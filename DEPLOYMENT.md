@@ -44,12 +44,13 @@ flowchart TB
 | --- | --- | --- |
 | **Azure NSG Rules & SSH Access** | **Direct Personal Execution** | Configured Azure NSG inbound rules (public TCP 80/443, restricted TCP 22 allowlist, private internal ports) and SSH key-based access myself. |
 | **Azure Static Public IP** | **Direct Personal Execution** | Configured the static public IP for the Azure VM myself. |
-| **Azure VM Provisioning, DNS & HTTPS, Teammate IAM** | **Direct Personal Execution *(with AI guidance)*** | Provisioned the Ubuntu Linux VM, set up DNS and HTTPS, and configured Azure IAM/RBAC access roles for teammates in the Azure Portal with AI guidance. |
+| **Azure VM Provisioning, HTTPS & Teammate IAM** | **Direct Personal Execution *(with AI guidance)*** | Provisioned the Ubuntu Linux VM, set up HTTPS, and configured Azure IAM/RBAC access roles for teammates in the Azure Portal with AI guidance. |
 | **Manual Live Deployments** | **Direct Personal Execution *(Shared with Backend Teammate)*** | Live deployments are manual; I contributed to running deployments alongside the other backend developer depending on who deployed. |
 | **SSH Timeout Diagnostics (Case 2)** | **Direct Personal Execution** | Personally ran the layer-by-layer SSH timeout diagnostics across Azure Portal state, DNS, TCP port 22 reachability, NSG rules, and Azure Run Command. |
 | **Local Redis on the VM** | **Directed / Configured Using AI Agents** | Installed and configured local Redis on the Ubuntu VM using AI agents. |
 | **Nginx, Gunicorn, `systemd` & TLS Certificates** | **AI-Agent-Assisted / Executed** | AI agents wrote the Nginx and Gunicorn configurations, configured `systemd` units (web + background workers), and handled TLS certificate issuance under my direction. |
 | **Linux Verification Tests (Redis, Gunicorn, Nginx)** | **AI-Agent-Executed** | AI agents ran Linux command-line test cases to verify Redis, Gunicorn, and Nginx behavior on the server. |
+| **DNS Configuration** | **Teammate-Managed** | Configured by a teammate against the Azure VM's static public IP. |
 | **Managed PostgreSQL & Database Operations** | **Teammate-Managed** | All PostgreSQL provisioning, incoming SSL enforcement, TLS verification probes, database migrations, and staging DB diagnostics (Case 3) were handled by the other backend developer. |
 
 ---
@@ -68,7 +69,8 @@ flowchart TB
   - **Internal Application & Cache Ports:** Kept off the public internet and bound to private loopback interfaces only.
 
 ### C. DNS and HTTPS
-- DNS and HTTPS were set up in the Azure Portal with AI guidance against the VM's static public IP, with TLS 1.2/1.3 certificates issued by an AI agent under my direction (using ACME HTTP-01 challenge routing).
+- DNS was configured by a teammate against the VM's static public IP.
+- HTTPS was set up in the Azure Portal with AI guidance, with TLS 1.2/1.3 certificates issued by an AI agent under my direction (using ACME HTTP-01 challenge routing).
 - Nginx redirects HTTP requests to HTTPS and rejects requests for unrecognized hostnames.
 
 ### D. Nginx Reverse Proxy

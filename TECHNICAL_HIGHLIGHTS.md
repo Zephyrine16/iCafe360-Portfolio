@@ -87,9 +87,9 @@ This document highlights six verified backend and deployment patterns in **iCafe
 
 ### My Role & Scope
 - **Configured Directly by Me:** Azure NSG rules, SSH access, and the Azure static public IP; plus manual deployment participation (shared with the other backend developer).
-- **Configured in Azure Portal (with AI guidance):** Initial Ubuntu Linux VM provisioning, DNS and HTTPS setup, and teammate IAM access roles.
+- **Configured in Azure Portal (with AI guidance):** Initial Ubuntu Linux VM provisioning, HTTPS setup, and teammate IAM access roles.
 - **Directed / Executed via AI Agents:** Local Redis installation and configuration on the VM, Nginx and Gunicorn configuration files, `systemd` service units, TLS certificate issuance, and Linux command-line tests for Redis, Gunicorn, and Nginx.
-- **Handled by Backend Teammate:** All managed PostgreSQL provisioning, SSL/TLS enforcement, migrations, and shared manual deployments.
+- **Handled by Teammates:** DNS configuration; all managed PostgreSQL provisioning, SSL/TLS enforcement, migrations, and shared manual deployments (backend teammate).
 
 ---
 

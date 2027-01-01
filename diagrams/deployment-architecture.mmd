@@ -1,18 +1,19 @@
 flowchart TB
-    Internet["Internet Clients (HTTPS :443 / HTTP :80)"] --> NSG["Azure Network Security Group\nAllow TCP 80/443 (Public)\nAllow TCP 22 (Restricted Source Allowlist)\nBlock Internal App & Cache Ports Publicly"]
+    Internet["Internet Clients (HTTPS :443 / HTTP :80)"] --> StaticIP["Azure Static Public IP & DNS"]
+    StaticIP --> NSG["Azure Network Security Group\nAllow TCP 80/443 (Public)\nAllow TCP 22 (Restricted Source Allowlist)\nBlock Internal App & Cache Ports Publicly"]
     AdminPC["Operator Workstation (SSH Key Auth)"] -->|"TCP 22 (Restricted)"| NSG
 
     subgraph VM["Single Azure Linux VM (Ubuntu 24.04 LTS)"]
         Nginx["Nginx\nTLS 1.2/1.3, HTTP to HTTPS Redirect,\nSecurity Headers & Rate Zones"]
         Nginx -->|"/"| Dist["Published Vue SPA Static Files\n(/var/www/APP_ROOT/frontend - placeholder)"]
-        Nginx -->|"/api/* & /chatbot/*"| Gunicorn["Gunicorn WSGI (systemd)\nLoopback Interface (sync workers)"]
+        Nginx -->|"/api/* & /api/chatbot/*"| Gunicorn["Gunicorn WSGI (systemd)\nLoopback Interface (sync workers)"]
         Gunicorn --> Django["Django Production Settings\n(DEBUG=False, Fail-Closed)"]
         Kitchen["systemd: kitchen worker\n(run_kitchen_worker)"]
         Imports["systemd: import worker\n(run_staff_import_worker)"]
         SettingsW["systemd: settings worker\n(run_settings_worker)"]
-        Redis["Redis Service\n(Loopback / TLS, DB 0/1/2)"]
+        Redis["Local Redis Service (VM)\nLoopback / TLS, DB 0/1/2"]
     end
 
     NSG --> Nginx
     Django & Kitchen & Imports & SettingsW --> Redis
-    Django & Kitchen & Imports & SettingsW -->|"PostgreSQL over TLS"| PG[("Managed Cloud PostgreSQL\n(Least-Privilege App Role)")]
+    Django & Kitchen & Imports & SettingsW -->|"PostgreSQL over TLS"| PG[("Managed Cloud PostgreSQL\n(Teammate-Managed, Least-Privilege App Role)")]

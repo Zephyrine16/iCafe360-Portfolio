@@ -1,12 +1,12 @@
 # System Architecture — iCafe360
 
-This document describes the verified system architecture of **iCafe360** based on direct inspection of the codebase, independently of how individual components were authored. No application code in the repository was manually written by me; the entire codebase was generated through AI coding agents under project and team direction. Components are categorized as **Implemented**, **Partially Implemented / In Transition**, or **Planned** so that proposed extensions are never confused with active behavior. For full attribution across the client, capstone team, AI coding agents, and my individual role, see [MY_CONTRIBUTIONS.md](MY_CONTRIBUTIONS.md).
+This document describes the verified system architecture of **iCafe360**. Components are categorized as **Implemented**, **Partially Implemented / In Transition**, or **Planned** so that proposed extensions are never confused with active behavior. For development methodology and attribution across the client, capstone team, AI coding agents, and my individual role, see [README.md](README.md) and [MY_CONTRIBUTIONS.md](MY_CONTRIBUTIONS.md).
 
 ---
 
 ## 1. High-Level System Architecture
 
-iCafe360 is organized as a split monorepo with an independent Vue 3 TypeScript frontend (`frontend/`) and a Django 6 + Django REST Framework backend (`backend/`), deployed behind Nginx on a single Ubuntu Linux VM and backed by managed PostgreSQL and Redis.
+iCafe360 is organized as a split monorepo with an independent Vue 3 TypeScript frontend (`frontend/`) and a Django 6 + Django REST Framework backend (`backend/`), deployed behind Nginx on a single Ubuntu Linux VM with local Redis and backed by external managed PostgreSQL.
 
 ```mermaid
 flowchart TB
@@ -16,12 +16,12 @@ flowchart TB
         Admin["Admin Browser (/admin)"]
     end
 
-    subgraph Ingress["Web & Reverse Proxy Layer (VM)"]
+    subgraph Ingress["Web & Reverse Proxy Layer (Ubuntu VM)"]
         Nginx["Nginx (HTTPS / TLS 1.2+, Security Headers, Rate Zones)"]
         SPA["Compiled Vue 3 Static Bundle (Placeholder Web Root)"]
     end
 
-    subgraph App["Application Layer (VM, Loopback Only)"]
+    subgraph App["Application Layer (Loopback Only)"]
         Gunicorn["Gunicorn WSGI Workers (Loopback)"]
         Django["Django 6 + DRF API & Business Services"]
         KitchenW["Kitchen Recovery Worker (systemd)"]
@@ -30,19 +30,19 @@ flowchart TB
     end
 
     subgraph Data["Data & State Layer"]
-        PG[("Managed PostgreSQL (TLS)\nOrders, Catalog, Users, Audit, Inventory Holds")]
-        Redis[("Redis (DB 0: Cache/Cart/Queue,\nDB 1: Sessions/Revocations,\nDB 2: Rate Limits)")]
+        PG[("Managed PostgreSQL (TLS, Teammate-Managed)\nOrders, Catalog, Users, Audit, Inventory Holds")]
+        Redis[("Local Redis on VM\nDB 0: Cache/Cart/Queue\nDB 1: Sessions/JWT Denylist\nDB 2: Rate Limits")]
     end
 
-    subgraph External["External Services"]
-        OpenAI["OpenAI Responses API\n(Corie Chatbot - Team Feature)"]
+    subgraph External["External Integrations"]
+        OpenAI["OpenAI Responses API\n(Corie Chatbot - Teammate-Led)"]
         Weather["Open-Meteo / Optional OpenWeatherMap"]
         Turnstile["Cloudflare Turnstile\n(Registration Protection)"]
     end
 
     Cust & Staff & Admin -->|HTTPS| Nginx
     Nginx -->|"Static / SPA Routes"| SPA
-    Nginx -->|"/api/* & /chatbot/*"| Gunicorn
+    Nginx -->|"/api/* & /api/chatbot/*"| Gunicorn
     Gunicorn --> Django
     Django --> PG
     Django --> Redis
@@ -68,7 +68,7 @@ A single Vue 3 SPA serves all three user portals using Vue Router navigation gua
 
 - **Public Catalog Contract:** Customer menu read endpoints (`GET /api/v1/customer/categories/`, `/menu-items/`, `/search/`, `/dietary-tags/`) are unauthenticated (`AllowAny`) and return complete JSON payloads with `Cache-Control: no-store`.
 - **Live Updates:** Order tracking and staff queue screens rely primarily on **HTTP polling**. Optional Supabase Realtime listeners exist alongside polling but do not replace polling as the baseline transport.
-- **Chatbot Streaming *(Team Feature)*:** `POST /api/chatbot/stream/` streams Server-Sent Events (`status`, `verified`, `token`, `final`) from the backend OpenAI orchestrator.
+- **Chatbot Streaming *(Teammate-Led)*:** `POST /api/chatbot/stream/` streams Server-Sent Events (`status`, `verified`, `token`, `final`) from the backend OpenAI orchestrator.
 
 ---
 
@@ -84,8 +84,8 @@ The backend follows a layered **Views → Services → Models** separation where
 | `cart` | Ephemeral Redis-backed cart (24h TTL), menu-versioned rendered payloads, atomic post-commit cart consumption | `cart/services.py`, `cart/api_views.py` | Implemented |
 | `orders` | Checkout quotes, fulfillment/delivery zones, coupons, statutory discounts, transactional checkout, inventory holds, notifications, receipts | `Order`, `OrderItem`, `CheckoutIdentity`, `CheckoutInventoryHold`, `OrderContext`, `CustomerNotification` | Implemented *(legacy payment models in transition)* |
 | `store` | Custom `User`, staff/admin auth & MFA, staff order state machine & projections, bulk staff imports, store/weather settings, audit logs, POS sales reports, analytics | `User`, `StaffProfile`, `StaffMFA`, `StaffOrderProjection`, `StaffImportJob`, `StoreSettings`, `AuditLog` | Implemented |
-| `recommendation` | Multi-stage contextual recommendation pipeline, sessions/interactions, popularity affinities, offline ML ranking, async inference jobs *(ML scoring primarily team-led)* | `RecommendationSession`, `Recommendation`, `RecommendationInteraction`, `PopularityAffinity`, `InferenceJob`, `recommendation/ml/*` | Implemented |
-| `chatbot` | OpenAI Responses API café concierge ("Corie") with verified DB tool calling, SSE streaming, memory, abuse cooldowns *(primarily team-led)* | `agent.py`, `tools.py`, `openai_client.py`, `state.py`, `memory.py`, `ChatRequestMemory` | Implemented |
+| `recommendation` | Multi-stage contextual recommendation pipeline, sessions/interactions, popularity affinities, offline ML ranking, async inference jobs *(ML scoring teammate-led)* | `RecommendationSession`, `Recommendation`, `RecommendationInteraction`, `PopularityAffinity`, `InferenceJob`, `recommendation/ml/*` | Implemented |
+| `chatbot` | OpenAI Responses API café concierge ("Corie") with verified DB tool calling, SSE streaming, memory, abuse cooldowns *(teammate-led)* | `agent.py`, `tools.py`, `openai_client.py`, `state.py`, `memory.py`, `ChatRequestMemory` | Implemented |
 | `inventory` | Legacy inventory tables dropped via migrations; app kept in `INSTALLED_APPS` only to replay historical migrations | No active runtime models | Retired |
 
 ---
@@ -132,7 +132,7 @@ sequenceDiagram
 
 ## 6. Redis Integration
 
-Redis is optional in local development (`USE_REDIS=false` falls back to process-local `LocMemCache`) and **mandatory over TLS (`rediss://`) in production**, split across three logical databases derived from one base URL:
+Redis is optional in local development (`USE_REDIS=false` falls back to process-local `LocMemCache`) and runs **locally on the Ubuntu VM** in the verified single-VM deployment (with production settings enforcing TLS/`rediss://` configuration), split across three logical databases derived from one base URL:
 
 | Django Cache Alias | Redis DB | Primary Responsibility | Outage Policy |
 | --- | ---: | --- | --- |
@@ -142,23 +142,26 @@ Redis is optional in local development (`USE_REDIS=false` falls back to process-
 
 ```mermaid
 flowchart TB
-    App["Django Web & Workers"]
-    subgraph PG["PostgreSQL (Authoritative Source of Truth)"]
-        OrdersT["Orders & OrderItem Snapshots"]
+    App["Django Web & Background Workers"]
+
+    subgraph PG["PostgreSQL (Authoritative Durable Store)"]
+        OrdersT["Orders, OrderItem Snapshots & OrderContext"]
+        CatalogT["Categories, MenuItems, Variants, Tags, Promotions"]
         StockT["MenuItemInventory & CheckoutInventoryHold"]
-        AuthT["Users, StaffProfile, MFA, Credential Version"]
-        AuditT["AuditLog & StaffOrderProjection Markers"]
-        JobsT["StaffImportJob & InferenceJob"]
-    end
-    subgraph RD["Redis (Ephemeral Runtime State)"]
-        DB0["DB 0 (default): Versioned Caches, 24h Carts, Locks, Kitchen Queue"]
-        DB1["DB 1 (sessions): Sessions, JWT Denylist, One-Time Import Creds"]
-        DB2["DB 2 (ratelimit): IP / Session / User Throttle Counters"]
+        AuthT["Users, StaffProfile, StaffMFA, Credential Version"]
+        AuditT["AuditLog & StaffOrderProjection Retry Markers"]
+        JobsT["StaffImportJob, InferenceJob & POS Sales Records"]
     end
 
-    App -->|"Durable Writes & Row Locks"| PG
+    subgraph RD["Local Redis on VM (Ephemeral Runtime State)"]
+        DB0["DB 0 (default): Versioned Caches, 24h Carts, Locks, Kitchen Queue"]
+        DB1["DB 1 (sessions): Sessions, JWT Denylist (Fail-Closed 503), One-Time Import Creds"]
+        DB2["DB 2 (ratelimit): Throttle Counters (Fail-Closed Auth / Fail-Open Browsing)"]
+    end
+
+    App -->|"Transactional Writes & Row Locks"| PG
     App -->|"Fast Reads, Carts & Coordination"| RD
-    AuditT -.->|"Kitchen Worker Reconciles on Recovery"| DB0
+    AuditT -.->|"run_kitchen_worker Reconciles After Cache Outage"| DB0
 ```
 
 *(Editable source: [diagrams/database-and-cache-overview.mmd](diagrams/database-and-cache-overview.mmd))*
@@ -217,7 +220,7 @@ flowchart TD
 
 ## 9. Deployment Architecture Summary
 
-The verified deployment topology runs on a single Ubuntu 24.04 LTS Azure VM with Nginx terminating TLS, serving the built Vue SPA, and proxying `/api/` traffic to loopback Gunicorn, while `systemd` supervises the web server and background Django workers (`run_kitchen_worker`, `run_staff_import_worker`, `run_settings_worker`). See [DEPLOYMENT.md](DEPLOYMENT.md) and [diagrams/deployment-architecture.mmd](diagrams/deployment-architecture.mmd) for full details.
+The verified deployment topology runs on a single Ubuntu 24.04 LTS Azure VM behind a static public IP, with Nginx terminating TLS, serving the built Vue SPA, and proxying `/api/` and `/api/chatbot/` traffic to loopback Gunicorn, while `systemd` supervises the web server and background Django workers (`run_kitchen_worker`, `run_staff_import_worker`, `run_settings_worker`), Redis runs locally on the VM, and managed PostgreSQL is hosted externally (administered by a backend teammate). See [DEPLOYMENT.md](DEPLOYMENT.md) and [diagrams/deployment-architecture.mmd](diagrams/deployment-architecture.mmd) for full details.
 
 ---
 
@@ -225,6 +228,6 @@ The verified deployment topology runs on a single Ubuntu 24.04 LTS Azure VM with
 
 | Category | Components |
 | --- | --- |
-| **Implemented** | Public customer catalog API (`no-store`); Redis-backed guest/user cart; transactional checkout with snapshots, idempotency, and inventory holds; staff locked order transitions & `StaffOrderProjection` recovery; admin catalog/staff/settings/audit/POS-sales portals; contextual recommendation pipeline; OpenAI Responses API chatbot "Corie" *(team-led)*; Redis 3-DB integration; health/readiness/Prometheus endpoints; single-VM Ubuntu + Nginx + Gunicorn + `systemd` deployment |
+| **Implemented** | Public customer catalog API (`no-store`); Redis-backed guest/user cart; transactional checkout with snapshots, idempotency, and inventory holds; staff locked order transitions & `StaffOrderProjection` recovery; admin catalog/staff/settings/audit/POS-sales portals; contextual recommendation pipeline *(ML scoring teammate-led)*; OpenAI Responses API chatbot "Corie" *(teammate-led)*; local VM Redis 3-DB integration; health/readiness/Prometheus endpoints; single-VM Ubuntu + Static IP + Nginx + Gunicorn + `systemd` deployment |
 | **Partially Implemented / In Transition** | **Legacy payment cleanup (ADR 0004)** (following the client-defined no-in-app-payment requirement, online checkout initiation was removed, while legacy payment/refund models, the `payment_pending` enum value, and legacy webhook/refund views remain pending cleanup migration); **customer registration / Google OAuth / email change** (implemented behind default-`False` feature flags); **Supabase Realtime** (composables and DB publications exist alongside primary HTTP polling); **Docker Compose production packaging** (present in repo, not verified in production) |
 | **Planned / Not Implemented** | Cross-worker WebSockets (Django Channels); automated multi-VM failover & verified automated backups; offline PWA order submission; multi-branch/multi-tenant restaurant support; live external Prometheus/Alertmanager scrape & alert-delivery pipeline |

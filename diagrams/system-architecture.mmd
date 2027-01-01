@@ -19,19 +19,19 @@ flowchart TB
     end
 
     subgraph Data["Data & State Layer"]
-        PG[("Managed PostgreSQL (TLS)\nOrders, Catalog, Users, Audit, Inventory Holds")]
-        Redis[("Redis\nDB 0: Cache/Cart/Queue\nDB 1: Sessions/JWT Denylist\nDB 2: Rate Limits")]
+        PG[("Managed PostgreSQL (TLS, Teammate-Managed)\nOrders, Catalog, Users, Audit, Inventory Holds")]
+        Redis[("Local Redis on VM\nDB 0: Cache/Cart/Queue\nDB 1: Sessions/JWT Denylist\nDB 2: Rate Limits")]
     end
 
     subgraph External["External Integrations"]
-        OpenAI["OpenAI Responses API\n(Corie Chatbot - Team Feature)"]
+        OpenAI["OpenAI Responses API\n(Corie Chatbot - Teammate-Led)"]
         Weather["Open-Meteo / Optional OpenWeatherMap"]
         Turnstile["Cloudflare Turnstile\n(Registration Protection)"]
     end
 
     Cust & Staff & Admin -->|HTTPS| Nginx
     Nginx -->|"Static / SPA Routes"| SPA
-    Nginx -->|"/api/* & /chatbot/*"| Gunicorn
+    Nginx -->|"/api/* & /api/chatbot/*"| Gunicorn
     Gunicorn --> Django
     Django --> PG
     Django --> Redis
